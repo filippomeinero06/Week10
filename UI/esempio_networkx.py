@@ -4,8 +4,8 @@ from UI.automobile import Automobile
 import matplotlib.pyplot as plt
 
 # Creo il mio oggetto grafo
-# g = nx.Graph()  # Simple graph, un solo arco tra i nodi
-g = nx.DiGraph()    # Grafo orientato
+g = nx.Graph()  # Simple graph, un solo arco tra i nodi
+# g = nx.DiGraph()    # Grafo orientato
 
 
 g.add_node(1) # Inseriamo un nodo "1"
@@ -71,3 +71,8 @@ mg.add_node(1)
 mg.add_node(2)
 mg.add_edge(1, 2, peso = 5)
 mg.add_edge(1, 3, peso = 7)
+
+# Cicla solo sugli archi che esistono davvero nel grafo
+for u, v, attrs in g.edges(data=True):
+    print(f"Arco ({u}, {v}) -> {attrs}")
+    print(f"Peso: {attrs.get('peso')}")
