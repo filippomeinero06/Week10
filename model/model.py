@@ -1,66 +1,103 @@
 import networkx as nx
-from database.DAO import DAO
 
+from database.DAO import DAO
 class Model:
     def __init__(self):
         self.lista_luoghi = None
         self.dizionario_luoghi = {}
-
-        self.grafo = nx.Graph() # Mi creo il grafo vuoto
+        self.lista_sentieri = None
+        self.dizionario_sentieri = {}
+        self.grafo = None
 
     def get_luoghi(self):
-        # Legge i luoghi dal DAO, se non già letti
+        # Leggo i luoghi dal DAO, se non già letti
         if self.lista_luoghi is None:
             self.lista_luoghi = DAO.read_all_luoghi()
-
         # Mi costruisco anche il dizionario, non si sa mai
         for luogo in self.lista_luoghi:
             self.dizionario_luoghi[luogo.id] = luogo
-
+        # Poi restituisco la lista, letta ora o in precedenza
         return self.lista_luoghi
 
 
-    def crea_grafo(self):
-        nodi = self.get_luoghi()
-        '''Modo 1'''
-        # self.grafo.add_nodes_from(nodi)
+    def get_sentieri(self):
+        # Leggo i sentieri dal DAO, se non già letti
+        if self.lista_sentieri is None:
+            self.lista_sentieri = DAO.read_all_sentieri()
 
-        '''Modo 2'''
+        for sentiero in self.lista_sentieri:
+            self.dizionario_sentieri[sentiero.id] = sentiero
+
+        # Poi restituisco la lista, letta ora o in precedenza
+        return self.lista_sentieri
+
+    def crea_grafo(self):
+        # Se la variabile grafo non è ancora stata dichiarata, la dichiaro
+        if self.grafo is None:
+            # self.grafo = nx.Graph() # Mi creo il grafo vuoto
+            self.grafo = nx.MultiGraph() # Può avere più archi tra i nodi
+        # Se il grafo è ancora stato popolato esco
+        if self.grafo.number_of_nodes()>0:
+            return
+        # Se sono qui il grafo deve ancora essere popolato di nodi, e poi archi
+
+        nodi = self.get_luoghi()
+        #self.grafo.add_nodes_from(nodi)
         for n in nodi:
             self.grafo.add_node(n)
 
-        # Aggiungo i lati con 600x600 query (LENTISSIMO)
-        '''
+        # Aggiungo gli archi con 600 x 600 query (lentissimo)
+        """
         for u in nodi:
             for v in nodi:
-                if len(DAO.check_if_u_and_v_connected(u.id, v.id)) > 0:
-                    # Aggiungi un arco tra u e v
-                    # print(f"Esiste arco tra {u.id} e {v.id}")
+                if len(DAO.check_if_u_and_v_connected(u.id, v.id)):
+                    #Aggiungo un arco tra u e v
+                    #print(f"Aggiungo arco tra {u.id} e {v.id}")
                     self.grafo.add_edge(u, v)
-                else:   # E' un grafo semplice (da testo), i nodi sono collegati da 0 o 1 archi
-                    pass
+        """
 
-        '''
-
-        # Aggiungo i lati con 600 query per estrarre i vicini
-        '''
+        # Aggiungo gli archi con 600 query per estrarre i vicini dei nodi
+        """
         for u in nodi:
             # La query mi restituisce gli id dei nodi vicini
             id_vicini = DAO.read_all_vicini(u.id)
-
             for id_v in id_vicini:
-                v = self.dizionario_luoghi[id_v]    # Ottengo il vicino
+                v = self.dizionario_luoghi[id_v] # Ottengo il vicino dall'id
                 self.grafo.add_edge(u, v)
-        '''
+        """
 
-        # Aggiungo i lati con una query soltanto, con la quale ottengo tutti i sentieri in un colpo solo
-        sentieri = DAO.read_all_sentieri()
+        """
+        # Aggiungo gli archi con una query soltanto con la quale ottengo tutti i sentieri in un colpo solo
+        # sentieri = DAO.read_all_sentieri()
+        sentieri = self.get_sentieri()
         for sentiero in sentieri:
-            # Per poter costruire il lato mi servono dei luogi, u e v, li ottengo dal dizionario dei luoghi per id
-            u = self.dizionario_luoghi[sentiero.id_luogo_1]
+            # Per poter costruire il lato mi servono dei luoghi u e v
+            u = self.dizionario_luoghi[sentiero.id_luogo_1] # li ottengo dal dizionario dei luoghi per id
             v = self.dizionario_luoghi[sentiero.id_luogo_2]
+            if self.grafo.has_edge(u, v):   # Se l'arco è già presente, gli incremento il peso di 1
+                self.grafo[u][v]["peso"] += 1  # Prende l'arco u-v e il suo peso in particolare
+            else:   # Se non c'è ancora un arco tra i nodi u e v
+                self.grafo.add_edge(u, v, peso=1)  # Lo aggiungiamo con peso = 1
+            print(f"{u} - {v} - {self.grafo[u][v]["peso"]}")
+        """
+
+        # Aggiungo gli archi con una query soltanto con la quale ottengo tutti i sentieri in un colpo solo
+        # sentieri = DAO.read_all_sentieri()
+        sentieri = self.get_sentieri()
+        for sentiero in sentieri:
+            # Per poter costruire il lato mi servono dei luoghi u e v
+            u = self.dizionario_luoghi[sentiero.id_luogo_1]  # li ottengo dal dizionario dei luoghi per id
+            v = self.dizionario_luoghi[sentiero.id_luogo_2]
+
+            peso_calcolato = 0.0
+            if sentiero.difficolta == "T":
+                peso_calcolato = float(sentiero.lunghezza_km)
+            else:
+                peso_calcolato = float(sentiero.lunghezza_km) * 1.5
+
+
             self.grafo.add_edge(u, v)
+            # print(f"{u} - {v} - {self.grafo[u][v]['peso']}")
 
 
 
-        print(self.grafo)
