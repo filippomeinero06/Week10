@@ -24,18 +24,16 @@ class Model:
         # Leggo i sentieri dal DAO, se non già letti
         if self.lista_sentieri is None:
             self.lista_sentieri = DAO.read_all_sentieri()
-
         for sentiero in self.lista_sentieri:
             self.dizionario_sentieri[sentiero.id] = sentiero
-
         # Poi restituisco la lista, letta ora o in precedenza
         return self.lista_sentieri
 
     def crea_grafo(self):
         # Se la variabile grafo non è ancora stata dichiarata, la dichiaro
         if self.grafo is None:
-            # self.grafo = nx.Graph() # Mi creo il grafo vuoto
-            self.grafo = nx.MultiGraph() # Può avere più archi tra i nodi
+            #self.grafo = nx.Graph() # Mi creo il grafo vuoto
+            self.grafo = nx.MultiGraph() # Ammette più archi tra due nodi
         # Se il grafo è ancora stato popolato esco
         if self.grafo.number_of_nodes()>0:
             return
@@ -74,11 +72,11 @@ class Model:
             # Per poter costruire il lato mi servono dei luoghi u e v
             u = self.dizionario_luoghi[sentiero.id_luogo_1] # li ottengo dal dizionario dei luoghi per id
             v = self.dizionario_luoghi[sentiero.id_luogo_2]
-            if self.grafo.has_edge(u, v):   # Se l'arco è già presente, gli incremento il peso di 1
-                self.grafo[u][v]["peso"] += 1  # Prende l'arco u-v e il suo peso in particolare
-            else:   # Se non c'è ancora un arco tra i nodi u e v
-                self.grafo.add_edge(u, v, peso=1)  # Lo aggiungiamo con peso = 1
-            print(f"{u} - {v} - {self.grafo[u][v]["peso"]}")
+            if self.grafo.has_edge(u, v): # Prendo l'arco u-v ed il suo peso
+                self.grafo[u][v]["peso"] +=1 # Incremento il peso ad ogni arco tra gli stessi due nodi (grafo semplice pesato)
+            else: # Lo aggiungo
+                self.grafo.add_edge(u, v, peso = 1)
+            print(f"{u} - {v} - {self.grafo[u][v]['peso']}")
         """
 
         # Aggiungo gli archi con una query soltanto con la quale ottengo tutti i sentieri in un colpo solo
@@ -86,18 +84,12 @@ class Model:
         sentieri = self.get_sentieri()
         for sentiero in sentieri:
             # Per poter costruire il lato mi servono dei luoghi u e v
-            u = self.dizionario_luoghi[sentiero.id_luogo_1]  # li ottengo dal dizionario dei luoghi per id
+            u = self.dizionario_luoghi[sentiero.id_luogo_1] # li ottengo dal dizionario dei luoghi per id
             v = self.dizionario_luoghi[sentiero.id_luogo_2]
-
-            peso_calcolato = 0.0
             if sentiero.difficolta == "T":
                 peso_calcolato = float(sentiero.lunghezza_km)
             else:
-                peso_calcolato = float(sentiero.lunghezza_km) * 1.5
-
-
-            self.grafo.add_edge(u, v)
-            # print(f"{u} - {v} - {self.grafo[u][v]['peso']}")
-
-
-
+                peso_calcolato = float(sentiero.lunghezza_km)*1.5
+            self.grafo.add_edge(u, v, peso = peso_calcolato) # Multigrafo con archi multipli tra due nodi, pesati
+            for u, v, data in self.grafo.edges(data=True):
+                print(f"{u} - {v} - {data['peso']}")
